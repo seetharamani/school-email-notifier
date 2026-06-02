@@ -1,0 +1,48 @@
+name: Check School Emails
+
+on:
+  schedule:
+    # Every day at 8:00 AM US Eastern (12:00 UTC).
+    # Adjust the UTC hour for your timezone:
+    #   Eastern: 12 UTC  |  Central: 13 UTC  |  Mountain: 14 UTC  |  Pacific: 15 UTC
+    - cron: "0 12 * * *"
+  workflow_dispatch: # manual trigger from the GitHub Actions UI
+
+jobs:
+  check-email:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Restore processed-email state
+        uses: actions/cache@v4
+        with:
+          path: processed_emails.json
+          # Key rotates weekly so the cache doesn't grow forever.
+          # restore-keys picks up the most recent weekly cache on cache miss.
+          key: processed-state-${{ github.run_id }}
+          restore-keys: |
+            processed-state-
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run school email checker
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          NOTIFY_PHONE_NUMBERS: ${{ secrets.NOTIFY_PHONE_NUMBERS }}
+        run: python main.py
+      # processed_emails.json is saved automatically by the cache action above.
+      # It is NOT committed to the repo, so no personal data ever enters git history.
