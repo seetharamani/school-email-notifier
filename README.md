@@ -43,11 +43,18 @@ Credentials are passed to the workflow exclusively via [GitHub Encrypted Secrets
 
 ## Setup
 
-### 1. Gmail App Password
+### 1. Google Cloud OAuth2 setup (one-time)
 
-1. Enable 2-Step Verification on your Google account.
-2. Go to [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords).
-3. Create a password for "Mail" and copy the 16-character code.
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) → create a new project.
+2. **Enable the Gmail API**: APIs & Services → Enable APIs → search "Gmail API" → Enable.
+3. **Configure the consent screen**: APIs & Services → OAuth consent screen → External → fill in app name and your email → Save. Click **Publish App** (no review required for personal use).
+4. **Create credentials**: APIs & Services → Credentials → Create Credentials → OAuth client ID → Desktop app → Download `credentials.json`.
+5. Place `credentials.json` in the project directory and run:
+   ```bash
+   python setup_auth.py
+   ```
+   A browser window opens — sign in and grant access. `token.json` is created.
+6. Copy the full contents of `token.json` — you'll paste it as the `GMAIL_TOKEN_JSON` GitHub Secret.
 
 ### 2. Twilio
 
@@ -61,7 +68,7 @@ In your repo: **Settings → Secrets and variables → Actions → New repositor
 | Secret | Value |
 |---|---|
 | `GMAIL_ADDRESS` | your Gmail address |
-| `GMAIL_APP_PASSWORD` | 16-char app password from step 1 |
+| `GMAIL_TOKEN_JSON` | full contents of `token.json` from the one-time auth step |
 | `TWILIO_ACCOUNT_SID` | from Twilio console |
 | `TWILIO_AUTH_TOKEN` | from Twilio console |
 | `TWILIO_FROM_NUMBER` | your Twilio number, e.g. `+16175550000` |
@@ -78,7 +85,8 @@ Edit `keywords.py`:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # fill in your credentials
+python setup_auth.py         # one-time: generates token.json
+cp .env.example .env         # fill in credentials; paste token.json content into GMAIL_TOKEN_JSON
 python main.py
 ```
 

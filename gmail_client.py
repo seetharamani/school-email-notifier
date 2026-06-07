@@ -1,8 +1,12 @@
 import imaplib
 import email
+import json
 import ssl
 from email.header import decode_header
 from datetime import datetime, timedelta
+
+from google.oauth2.credentials import Credentials
+from google.auth.transport.requests import Request
 
 
 GMAIL_IMAP_HOST = "imap.gmail.com"
@@ -11,15 +15,18 @@ FOLDERS_TO_CHECK = ["INBOX", "[Gmail]/Spam"]
 
 
 class GmailClient:
-    def __init__(self, email_address: str, app_password: str):
+    def __init__(self, email_address: str, token_json: str):
         self.email_address = email_address
-        self.app_password = app_password
+        self._token_json = token_json
         self._conn: imaplib.IMAP4_SSL | None = None
 
     def connect(self):
+        access_token = self._get_access_token()
+        auth_string = f"user={self.email_address}\x01auth=Bearer {access_token}\x01\x01"
+
         context = ssl.create_default_context()
         self._conn = imaplib.IMAP4_SSL(GMAIL_IMAP_HOST, GMAIL_IMAP_PORT, ssl_context=context)
-        self._conn.login(self.email_address, self.app_password)
+        self._conn.authenticate("XOAUTH2", lambda _: auth_string)
 
     def disconnect(self):
         if self._conn:
@@ -44,8 +51,7 @@ class GmailClient:
                 if status != "OK" or not data[0]:
                     continue
 
-                uid_list = data[0].split()
-                for uid in uid_list:
+                for uid in data[0].split():
                     parsed = self._fetch_email(uid, folder)
                     if parsed:
                         results.append(parsed)
@@ -53,6 +59,12 @@ class GmailClient:
                 print(f"  Error reading {folder}: {exc}")
 
         return results
+
+    def _get_access_token(self) -> str:
+        creds = Credentials.from_authorized_user_info(json.loads(self._token_json))
+        if creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        return creds.token
 
     def _fetch_email(self, uid: bytes, folder: str) -> dict | None:
         try:

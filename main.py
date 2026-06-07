@@ -12,7 +12,7 @@ def main():
     load_dotenv()
 
     required = [
-        "GMAIL_ADDRESS", "GMAIL_APP_PASSWORD",
+        "GMAIL_ADDRESS", "GMAIL_TOKEN_JSON",
         "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER",
         "NOTIFY_PHONE_NUMBERS",
     ]
@@ -25,7 +25,7 @@ def main():
 
     gmail = GmailClient(
         email_address=os.environ["GMAIL_ADDRESS"],
-        app_password=os.environ["GMAIL_APP_PASSWORD"],
+        token_json=os.environ["GMAIL_TOKEN_JSON"],
     )
     notifier = SMSNotifier(
         account_sid=os.environ["TWILIO_ACCOUNT_SID"],
