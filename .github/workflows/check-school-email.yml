@@ -8,6 +8,9 @@ on:
     - cron: "0 12 * * *"
   workflow_dispatch: # manual trigger from the GitHub Actions UI
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   check-email:
     runs-on: ubuntu-latest
