@@ -1,4 +1,4 @@
-name: Check School Emails
+name: Check School Emails & Job Applications
 
 on:
   schedule:
@@ -19,15 +19,21 @@ jobs:
       - name: Check out repo
         uses: actions/checkout@v4
 
-      - name: Restore processed-email state
+      - name: Restore school email state
         uses: actions/cache@v4
         with:
           path: processed_emails.json
-          # Key rotates weekly so the cache doesn't grow forever.
-          # restore-keys picks up the most recent weekly cache on cache miss.
-          key: processed-state-${{ github.run_id }}
+          key: school-state-${{ github.run_id }}
           restore-keys: |
-            processed-state-
+            school-state-
+
+      - name: Restore job application state
+        uses: actions/cache@v4
+        with:
+          path: job_applications.json
+          key: job-state-${{ github.run_id }}
+          restore-keys: |
+            job-state-
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -38,14 +44,13 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run school email checker
+      - name: Run checks
         env:
           GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
           GMAIL_TOKEN_JSON: ${{ secrets.GMAIL_TOKEN_JSON }}
-          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
-          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
-          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
-          NOTIFY_PHONE_NUMBERS: ${{ secrets.NOTIFY_PHONE_NUMBERS }}
+          JOB_GMAIL_ADDRESS: ${{ secrets.JOB_GMAIL_ADDRESS }}
+          JOB_GMAIL_TOKEN_JSON: ${{ secrets.JOB_GMAIL_TOKEN_JSON }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: python main.py
-      # processed_emails.json is saved automatically by the cache action above.
-      # It is NOT committed to the repo, so no personal data ever enters git history.
+      # Both state files are saved automatically by the cache steps above.
+      # Neither is committed to the repo — no personal data in git history.
