@@ -11,7 +11,7 @@ import job_tracker
 import job_state
 
 
-def run_school_check(gmail: GmailClient, notifier: Notifier):
+def run_school_check(gmail: GmailClient, notifier: Notifier, force_notify: bool = False):
     processed = state.load()
     gmail.connect()
     try:
@@ -37,12 +37,18 @@ def run_school_check(gmail: GmailClient, notifier: Notifier):
                 message=body,
                 priority=4,
             )
+        elif force_notify:
+            notifier.send(
+                title="School Email Check",
+                message="No new school emails in the past 24 hours.",
+                priority=2,
+            )
     finally:
         gmail.disconnect()
         state.save(processed)
 
 
-def run_job_check(gmail: GmailClient, notifier: Notifier):
+def run_job_check(gmail: GmailClient, notifier: Notifier, force_notify: bool = False):
     js = job_state.load()
     gmail.connect()
     today = str(date.today())
@@ -88,9 +94,9 @@ def run_job_check(gmail: GmailClient, notifier: Notifier):
                 priority=5,
             )
 
-        # Single daily summary combining applied + rejected
-        if new_applied or new_rejections:
-            summary = job_state.get_summary(js)
+        # Single daily summary combining applied + rejected (or full summary on manual run)
+        summary = job_state.get_summary(js)
+        if new_applied or new_rejections or force_notify:
             lines = []
             if new_applied:
                 lines.append(f"Applied ({len(new_applied)}):")
@@ -98,10 +104,14 @@ def run_job_check(gmail: GmailClient, notifier: Notifier):
             if new_rejections:
                 lines.append(f"Rejected ({len(new_rejections)}):")
                 lines.extend(f"  - {c}" for c in new_rejections)
+            if not new_applied and not new_rejections:
+                lines.append("No new activity since last run.")
             lines.append("")
             lines.append(f"Total: {len(summary['applied'])} applied | "
                          f"{len(summary['interviews'])} interviewing | "
                          f"{len(summary['rejected'])} rejected")
+            if summary["interviews"]:
+                lines.append(f"Interviewing: {', '.join(summary['interviews'])}")
             notifier.send(
                 title="Job Update",
                 message="\n".join(lines),
@@ -135,6 +145,9 @@ def main():
         sys.exit(1)
 
     notifier = Notifier(topic=ntfy_topic)
+    force_notify = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    if force_notify:
+        print("Manual run detected — notifications will always be sent.")
 
     if os.environ.get("GMAIL_ADDRESS") and os.environ.get("GMAIL_TOKEN_JSON"):
         print("\n=== School Email Check ===")
@@ -142,7 +155,7 @@ def main():
             email_address=os.environ["GMAIL_ADDRESS"],
             token_json=os.environ["GMAIL_TOKEN_JSON"],
         )
-        run_school_check(school_gmail, notifier)
+        run_school_check(school_gmail, notifier, force_notify)
 
     if os.environ.get("JOB_GMAIL_ADDRESS") and os.environ.get("JOB_GMAIL_TOKEN_JSON"):
         print("\n=== Job Application Check ===")
@@ -150,7 +163,7 @@ def main():
             email_address=os.environ["JOB_GMAIL_ADDRESS"],
             token_json=os.environ["JOB_GMAIL_TOKEN_JSON"],
         )
-        run_job_check(job_gmail, notifier)
+        run_job_check(job_gmail, notifier, force_notify)
 
     print("\nDone.")
 
