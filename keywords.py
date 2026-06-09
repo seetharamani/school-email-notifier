@@ -42,12 +42,12 @@ SUBJECT_KEYWORDS = [
     "fundraiser",
 ]
 
-# Add your school's email domain(s) here — these guarantee a match regardless of subject
+# Add your school's email domain(s) via the SENDER_DOMAINS environment variable
+# (comma-separated, e.g. "@pischools.org,@k12.ca.us")
+# Any email from these domains will always match regardless of subject line.
+import os as _os
 SENDER_DOMAINS = [
-    # "@pischools.org",
-    # "@k12.ca.us",
-    "@powerschool.com",
-    "@communitydaycareinc.org"
+    d.strip() for d in _os.environ.get("SENDER_DOMAINS", "").split(",") if d.strip()
 ]
 
 

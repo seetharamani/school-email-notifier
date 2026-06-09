@@ -12,29 +12,33 @@ Paste the contents of token.json into the GitHub Secret GMAIL_TOKEN_JSON.
 """
 
 import json
+import sys
 from pathlib import Path
 from google_auth_oauthlib.flow import InstalledAppFlow
 
 SCOPES = ["https://mail.google.com/"]
-CREDENTIALS_FILE = Path("credentials.json")
-TOKEN_FILE = Path("token.json")
 
 
 def main():
-    if not CREDENTIALS_FILE.exists():
-        print("ERROR: credentials.json not found.")
-        print("Download it from: Google Cloud Console → APIs & Services → Credentials")
+    credentials_file = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("credentials.json")
+
+    if not credentials_file.exists():
+        print(f"ERROR: {credentials_file} not found.")
+        print("Usage: python3 setup_auth.py [credentials_file.json]")
         raise SystemExit(1)
 
-    flow = InstalledAppFlow.from_client_secrets_file(str(CREDENTIALS_FILE), SCOPES)
+    token_file = credentials_file.with_name(
+        credentials_file.stem.replace("credentials", "token") + ".json"
+    )
+
+    flow = InstalledAppFlow.from_client_secrets_file(str(credentials_file), SCOPES)
     creds = flow.run_local_server(port=0)
 
-    TOKEN_FILE.write_text(creds.to_json())
-    print(f"\ntoken.json written to: {TOKEN_FILE.resolve()}")
-    print("\n--- Copy the text below into GitHub Secret: GMAIL_TOKEN_JSON ---\n")
+    token_file.write_text(creds.to_json())
+    print(f"\nToken written to: {token_file.resolve()}")
+    print("\n--- Copy the text below into the appropriate GitHub Secret ---\n")
     print(creds.to_json())
     print("\n--- End of token ---")
-    print("\nDone. credentials.json is no longer needed by the app (keep it private).")
 
 
 if __name__ == "__main__":

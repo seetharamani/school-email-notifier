@@ -46,6 +46,7 @@ jobs:
 
       - name: Run checks
         env:
+          SENDER_DOMAINS: ${{ secrets.SENDER_DOMAINS }}
           GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
           GMAIL_TOKEN_JSON: ${{ secrets.GMAIL_TOKEN_JSON }}
           JOB_GMAIL_ADDRESS: ${{ secrets.JOB_GMAIL_ADDRESS }}

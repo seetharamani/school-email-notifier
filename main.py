@@ -51,6 +51,7 @@ def run_job_check(gmail: GmailClient, notifier: Notifier):
         emails = gmail.fetch_recent_emails(since_days=1)
         print(f"[Jobs] {len(emails)} email(s) in the past 24 hours.")
 
+        new_applied = []
         new_interviews = []
         new_rejections = []
 
@@ -76,18 +77,34 @@ def run_job_check(gmail: GmailClient, notifier: Notifier):
                 new_interviews.append(company)
             elif status == "rejected":
                 new_rejections.append(company)
+            elif status == "applied":
+                new_applied.append(company)
 
+        # Immediate high-priority alert for interviews
         if new_interviews:
             notifier.send(
                 title="Interview alert!",
-                message=f"{', '.join(new_interviews)} want{'s' if len(new_interviews) == 1 else ''} to connect. Check your email.",
+                message="\n".join(f"- {c}" for c in new_interviews),
                 priority=5,
             )
 
-        if new_rejections:
+        # Single daily summary combining applied + rejected
+        if new_applied or new_rejections:
+            summary = job_state.get_summary(js)
+            lines = []
+            if new_applied:
+                lines.append(f"Applied ({len(new_applied)}):")
+                lines.extend(f"  - {c}" for c in new_applied)
+            if new_rejections:
+                lines.append(f"Rejected ({len(new_rejections)}):")
+                lines.extend(f"  - {c}" for c in new_rejections)
+            lines.append("")
+            lines.append(f"Total: {len(summary['applied'])} applied | "
+                         f"{len(summary['interviews'])} interviewing | "
+                         f"{len(summary['rejected'])} rejected")
             notifier.send(
-                title="Job update — rejection(s)",
-                message="\n".join(f"- {c}" for c in new_rejections),
+                title="Job Update",
+                message="\n".join(lines),
                 priority=3,
             )
 
